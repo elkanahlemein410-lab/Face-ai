@@ -5,14 +5,8 @@ from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-# Project directories
 BASE_DIR = Path(__file__).resolve().parent
-STATIC_DIR = BASE_DIR / "static"
 
-# Ensure static directory exists
-STATIC_DIR.mkdir(parents=True, exist_ok=True)
-
-# Upload configuration
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 
 ALLOWED_TYPES = {
@@ -21,29 +15,28 @@ ALLOWED_TYPES = {
     "image/webp"
 }
 
-# Create FastAPI application
 app = FastAPI(
     title="FaceLive AI",
-    version="1.0.0",
-    description="FaceLive AI web application API"
+    version="2.0.0",
+    description="Real-time face transformation studio"
 )
 
-# Serve frontend files
+# Serve your original root-level frontend
 app.mount(
     "/static",
-    StaticFiles(directory=str(STATIC_DIR)),
+    StaticFiles(directory=str(BASE_DIR)),
     name="static"
 )
 
 
 @app.get("/", response_class=HTMLResponse)
 async def home():
-    index_file = STATIC_DIR / "index.html"
+    index_file = BASE_DIR / "index.html"
 
     if not index_file.is_file():
         raise HTTPException(
-            status_code=503,
-            detail="Frontend index.html is missing."
+            status_code=404,
+            detail="index.html was not found."
         )
 
     return index_file.read_text(encoding="utf-8")
@@ -54,18 +47,29 @@ async def health():
     return {
         "status": "ok",
         "service": "FaceLive AI",
+        "version": "2.0.0",
         "ai_engine": "not_configured"
     }
 
 
+@app.get("/api/status")
+async def ai_status():
+    return {
+        "website": "online",
+        "camera_processing": "browser",
+        "face_tracking": "not_configured",
+        "ai_transformation": "not_configured",
+        "gpu_inference": "not_connected"
+    }
+
+
 @app.post("/api/reference-image")
-async def upload_reference_image(
-    file: UploadFile = File(...)
-):
+async def upload_reference_image(file: UploadFile = File(...)):
+
     if file.content_type not in ALLOWED_TYPES:
         raise HTTPException(
             status_code=415,
-            detail="Upload a JPG, PNG, or WebP image."
+            detail="Upload a JPG, PNG or WebP image."
         )
 
     data = await file.read(MAX_UPLOAD_BYTES + 1)
@@ -79,25 +83,24 @@ async def upload_reference_image(
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(
             status_code=413,
-            detail="Image must be smaller than 8 MB."
+            detail="Image must not exceed 8 MB."
         )
 
+    # The image is validated but not saved.
     return {
         "ok": True,
-        "filename": Path(file.filename or "image").name,
+        "filename": Path(file.filename or "reference-image").name,
         "bytes_received": len(data),
-        "message": (
-            "Image validated successfully. "
-            "An authorized AI inference provider "
-            "is required for image transformation."
-        )
+        "message": "Reference image validated successfully."
     }
 
 
-@app.get("/api")
-async def api_info():
+@app.get("/api/ai-status")
+async def ai_engine_status():
     return {
-        "service": "FaceLive AI",
-        "version": "1.0.0",
-        "status": "running"
+        "connected": False,
+        "message": (
+            "An authorized real-time AI inference "
+            "provider must be configured."
+        )
     }
